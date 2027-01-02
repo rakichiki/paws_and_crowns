@@ -197,7 +197,7 @@ function result(wait){const g=gen;setTimeout(()=>{if(g!==gen||!S.over||tut)retur
 function handicap(){const k=$('hc').value;if(!k)return;const s=+$('hs').value||0,t=$('ht').value||'A',find=side=>S.b.findIndex(p=>p&&p.s===side&&p.t===t);
  if(k==='hand')S.hand[s].push(t);else if(k==='drop'){const i=find(1-s);if(i>=0)S.b[i]=null}else{const i=find(s);if(i>=0)S.b[i]={...S.b[i],lv:CFG.st+1}}}
 function showTitle(){const box=$('title');box.className='gate';box.innerHTML='<button id="curtain">▶ タップして開演</button>';box.hidden=false;
- box.onclick=()=>{unlock();ac&&ac.state!=='running'?ac.resume().then(playTitle,playTitle):playTitle()}}
+ box.onclick=()=>{unlock();playTitle()}}
 function playTitle(){const box=$('title');let out='';
  [0,1].forEach(s=>['K','A','B','C','G','H'].map(t=>ICON[s][t]).concat(EXTRA[s]).forEach((src,k)=>{const col=k%6,row=Math.floor(k/6)+s*2,x=8+col*15+(k>5?7:0),y=8+row*9,
   dy=(78-y+(k*7+s*3)%14),r=((k*53+s*97)%140)-70;
@@ -327,8 +327,10 @@ let live=false,ac,quiet=3,counted=false,hints=3,tip=null,busy=false;
 const canHint=()=>live&&!tut&&!prac&&!S.over&&!cpu()&&moves.length>0;
 function askHint(){if(busy||!canHint())return;if(tip&&tip.g===gen){sel=null;return draw()}if(!hints)return;
  busy=true;const g=gen;$('hint').textContent='考え中…';ask({k:'best',S:slim(S),level:3},m=>{busy=false;if(g===gen&&canHint()){hints--;tip={g,m};sel=null}draw()})}
-function unlock(){const C=globalThis.AudioContext||globalThis.webkitAudioContext;if(!C)return;ac=ac||new C;if(ac.state!='running')ac.resume()}
-globalThis.addEventListener&&addEventListener('pointerdown',unlock);
+function unlock(){const C=globalThis.AudioContext||globalThis.webkitAudioContext;if(!C)return;if(ac&&(ac.state==='closed'||ac.state==='interrupted')){try{ac.close()}catch(e){}ac=null}ac=ac||new C;
+ if(ac.state!=='running'){const r=ac.resume();r&&r.catch&&r.catch(()=>{})}
+ try{const s=ac.createBufferSource();s.buffer=ac.createBuffer(1,1,22050);s.connect(ac.destination);s.start(0)}catch(e){}}
+globalThis.addEventListener&&['touchend','pointerup','click','keydown'].forEach(t=>addEventListener(t,unlock,true));
 function tone(f,d,len,type='triangle',vol=.12){if(!ac||!$('snd').checked)return;const t=ac.currentTime+d,o=ac.createOscillator(),g=ac.createGain();
  o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len)}
 const LINES=["ゲームとはアルコールが入っていない酒である", "負けてもいいから攻めろ", "守る？そんなの惰弱な言い訳だ", "勝者のみ評価される", "味方が苦しいときは、敵も苦しいんだ", "味方が守ってくれる？そんなの幻想だよ", "取られても、取り返せ！また取られた！また取り返せ！", "敵の二手、三手先を読め？そんなの敵だってしているよ", "敵をバカだと思うのは、敗者のみだ", "敵をバカだと思いたいのは、愚者のみだ", "実績とは、未来と無関係なことだ", "成功とは、将来に何一つ関係しない栄光だ", "過去から学べることは、過去のことだけだ", "経験から学べることは、同じことがもう起きないことだ", "盾が使いやすい？このゲームの本質がわかっていない", "盾が使いづらい？このゲームの本質がわかっている", "槍が使いづらい？このゲームの本質がわかっていない", "槍が使いやすい？このゲームの本質がわかっている", "弓が使いづらい？このゲームの本質がわかっていない", "弓が使いやすい？このゲームの本質がわかっている", "神が使いづらい？このゲームの本質がわかっていない", "神が使いやすい？このゲームの本質がわかっている", "魔が使いづらい？このゲームの本質がわかっていない", "魔が使いやすい？このゲームの本質がわかっている", "王で攻め上がる！それは素晴らしい", "コード書いてねーなー...", "駒の行動パターン多すぎない？", "成長、吸収、再生", "逃げ場がない？良いことだ、敵が油断している", "敵に囲まれている！良いことだ、攻撃先に悩む必要がない", "バランス！バランス！バランス！でこれが作られました", "AI？素晴らしい新しい相棒だ", "AI？素晴らしいライバルだ", "ゲームとは、嗜む程度ならば人生に潤いをもたらす", "ゲームとは、のめり込むと人生を破滅に追いやる", "見えないものを見る能力が必要だ"];
@@ -446,6 +448,6 @@ $('undo').onclick=()=>{if(!hist.length)return;gen++;S=hist.pop();
  if(watch())paused=true;else if(+$('foe').value)while(hist.length&&S.side!=+$('me').value)S=hist.pop();sel=null;moves=all(S);draw();think()};
 $('hc').onchange=$('hs').onchange=$('ht').onchange=$('set').onchange=$('lv').onchange=$('foe').onchange=$('me').onchange=$('xh').onchange=$('xc').onchange=$('x2').onchange=$('xu').onchange=$('xl').onchange=()=>{init();rain()};
 $('tquit').onclick=()=>{$('lv').value='1';init()};$('tagain').onclick=()=>lesson(tut.n);$('tnext').onclick=()=>lesson(tut.n+1);
-$('reset').onclick=()=>{if(live)clearSave();init()};$('susp').onclick=()=>{if(!live)return;save();live=false;init()};$('resume').onclick=resume;$('logo').onclick=()=>{if(!live)showTitle()};$('adv').onchange=()=>{mkey='';meter()};$('start').onclick=start;$('resign').onclick=resign;$('pause').onclick=()=>{if(!live)return;paused=!paused;gen++;sel=null;draw();think()};$('hint').onclick=askHint;$('rclear').onclick=()=>{mem={};try{localStorage.removeItem(RKEY)}catch(e){}showRec()};$('tprac').onclick=practice;$('pt').onchange=$('pl').onchange=$('pb').onchange=pshow;
+$('snd').onchange=()=>{unlock();tone(880,.05,.25)};$('reset').onclick=()=>{if(live)clearSave();init()};$('susp').onclick=()=>{if(!live)return;save();live=false;init()};$('resume').onclick=resume;$('logo').onclick=()=>{if(!live)showTitle()};$('adv').onchange=()=>{mkey='';meter()};$('start').onclick=start;$('resign').onclick=resign;$('pause').onclick=()=>{if(!live)return;paused=!paused;gen++;sel=null;draw();think()};$('hint').onclick=askHint;$('rclear').onclick=()=>{mem={};try{localStorage.removeItem(RKEY)}catch(e){}showRec()};$('tprac').onclick=practice;$('pt').onchange=$('pl').onchange=$('pb').onchange=pshow;
 $('pback').onclick=()=>lesson(0);$('pend').onclick=()=>{$('lv').value='1';init()};$('pclear').onclick=()=>{S.b=S.b.map((p,i)=>i===pos?p:null);pshow()};$('legend').innerHTML=['A','B','C','G','H','D','K'].map(t=>'<span class="lg">'+mark(t)+'</span>'+NAME[t]).join('　');ICON.forEach((o,s)=>o.D=EXTRA[s][1]);makeWorker();init();showTitle();initLang();
 </script></body></html>
